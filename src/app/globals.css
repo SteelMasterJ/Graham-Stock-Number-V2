@@ -1,0 +1,163 @@
+/*
+ * Graham Stock Number V2 — App-Wide Design Tokens & Global Resets
+ * Layered cleanly over @steelmasterj/js-components-react/style.css --js-* tokens.
+ * Component-scoped styling lives in colocated *.module.css files.
+ */
+
+:root {
+  --app-bg: #f4f6f8;
+  --app-surface: #ffffff;
+  --app-surface-subtle: #f8fafc;
+  --app-border: #d8e0e8;
+  --app-border-strong: #b9c5d1;
+  --app-text: #16202a;
+  --app-text-muted: #52606d;
+  --app-accent: #1d6f90;
+  --app-accent-soft: #e6f3f8;
+  --app-marker-graham: var(--js-color-success);
+  --app-font-sans: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --app-font-serif: var(--font-serif, Georgia, "Times New Roman", serif);
+  --app-sidebar-width: 18.5rem;
+  --app-content-max-width: 62rem;
+
+  /* Verdict semantic surfaces (WCAG 2.1 AA >= 4.5:1) */
+  --app-verdict-under-bg: #e7f6ec;
+  --app-verdict-under-border: #7cc492;
+  --app-verdict-under-text: #135323;
+
+  --app-verdict-fair-bg: #e6f3f8;
+  --app-verdict-fair-border: #7bb8d1;
+  --app-verdict-fair-text: #124b63;
+
+  --app-verdict-over-bg: #fff3e4;
+  --app-verdict-over-border: #e5a85c;
+  --app-verdict-over-text: #7c3800;
+
+  --app-verdict-na-bg: #edf1f5;
+  --app-verdict-na-border: #b8c4d0;
+  --app-verdict-na-text: #3e4c59;
+
+  /* Sync library root tokens */
+  --js-font-family: var(--app-font-sans);
+  --js-color-surface: var(--app-surface);
+  --js-color-surface-alt: var(--app-surface-subtle);
+  --js-color-text: var(--app-text);
+  --js-color-text-muted: var(--app-text-muted);
+  --js-color-border: var(--app-border);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #12161b;
+  --app-surface: #1b2128;
+  --app-surface-subtle: #222932;
+  --app-border: #313b47;
+  --app-border-strong: #4b5868;
+  --app-text: #edf2f7;
+  --app-text-muted: #a6b4c2;
+  --app-accent: #6ec2e4;
+  --app-accent-soft: #162e3a;
+  --app-marker-graham: #48bb78;
+
+  --app-verdict-under-bg: #142f1e;
+  --app-verdict-under-border: #2f854b;
+  --app-verdict-under-text: #bdf0cb;
+
+  --app-verdict-fair-bg: #152c38;
+  --app-verdict-fair-border: #347b99;
+  --app-verdict-fair-text: #c7eaf8;
+
+  --app-verdict-over-bg: #362211;
+  --app-verdict-over-border: #b86a1f;
+  --app-verdict-over-text: #ffd9b3;
+
+  --app-verdict-na-bg: #242b33;
+  --app-verdict-na-border: #4f5c6b;
+  --app-verdict-na-text: #d0dae4;
+
+  /* Sync library tokens so JsPanel, JsModal, JsAccordion adapt seamlessly */
+  --js-color-surface: var(--app-surface);
+  --js-color-surface-alt: var(--app-surface-subtle);
+  --js-color-surface-hover: #29323d;
+  --js-color-text: var(--app-text);
+  --js-color-text-muted: var(--app-text-muted);
+  --js-color-border: var(--app-border);
+  --js-color-border-strong: var(--app-border-strong);
+  --js-color-divider: rgba(255, 255, 255, 0.14);
+  --js-color-focus: var(--js-color-focus-dark);
+  --js-color-link: #7cc4e0;
+  --js-color-link-hover: #a5daf0;
+}
+
+:root[data-theme="dark"] .js-table--dark .js-table__cell--theme-blue {
+  background-color: var(--app-verdict-fair-bg);
+  color: var(--app-verdict-fair-text);
+}
+
+:root[data-theme="dark"] .js-nav-item-notify--grey,
+:root[data-theme="dark"] .js-nav-item-notify--gray {
+  background-color: var(--app-verdict-na-bg);
+  color: var(--app-verdict-na-text);
+  box-shadow: inset 0 0 0 1px var(--app-verdict-na-border);
+}
+
+:root[data-theme="dark"] .js-nav-item--dark .js-nav-item__trigger {
+  border-color: var(--app-border-strong);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--app-bg);
+  color: var(--app-text);
+  font-family: var(--app-font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--js-color-link);
+}
+
+a:hover {
+  color: var(--js-color-link-hover);
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: var(--js-space-2);
+  z-index: 1200;
+  background: var(--js-color-primary);
+  color: var(--js-color-primary-text);
+  padding: var(--js-space-2) var(--js-space-4);
+  border-radius: var(--js-radius-md);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: var(--js-space-3);
+  outline: var(--js-focus-ring);
+  outline-offset: var(--js-focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

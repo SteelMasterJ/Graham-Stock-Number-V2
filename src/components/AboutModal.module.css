@@ -1,0 +1,24 @@
+/* AboutModal — Graham Number formula box and instructions list */
+
+.formulaBox {
+  border: 1px solid var(--app-border);
+  border-radius: var(--js-radius-md);
+  background: var(--app-surface-subtle);
+  font-family: var(--app-font-serif);
+  font-size: var(--js-font-size-lg);
+  text-align: center;
+}
+
+.aboutList {
+  padding-left: 1.25rem;
+}
+
+.aboutList li + li {
+  margin-top: var(--js-space-2);
+}
+
+.disclaimerNote {
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: var(--js-font-size-xs);
+}

@@ -1,0 +1,151 @@
+/* StockProfile — Valuation hero, stat grid, verdict banner, and profile toolbar */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--js-space-2);
+}
+
+.companyTitle {
+  font-family: var(--app-font-serif);
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.tickerTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--js-radius-sm);
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+  font-size: var(--js-font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.metaPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--js-radius-pill);
+  border: 1px solid var(--app-border);
+  background: var(--app-surface-subtle);
+  color: var(--app-text-muted);
+  font-size: var(--js-font-size-xs);
+  font-weight: 500;
+}
+
+.valuationGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--js-space-3);
+}
+
+.valuationStat {
+  min-width: 0;
+  border: 1px solid var(--app-border);
+  border-radius: var(--js-radius-md);
+  background: var(--app-surface-subtle);
+}
+
+.valuationStatHighlight {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+}
+
+.valuationStatLabel {
+  font-size: var(--js-font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--app-text-muted);
+}
+
+.valuationStatValue {
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--app-text);
+  overflow-wrap: anywhere;
+}
+
+.valuationStatValueUndervalued {
+  color: var(--app-verdict-under-text);
+}
+
+.valuationStatValueOvervalued {
+  color: var(--app-verdict-over-text);
+}
+
+.valuationStatValueNearFair {
+  color: var(--app-verdict-fair-text);
+}
+
+/* Verdict Banner */
+.verdictBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--js-space-3);
+  border: 1px solid var(--app-border);
+  border-radius: var(--js-radius-md);
+}
+
+.verdictBannerUndervalued {
+  background: var(--app-verdict-under-bg);
+  border-color: var(--app-verdict-under-border);
+  color: var(--app-verdict-under-text);
+}
+
+.verdictBannerNearFair {
+  background: var(--app-verdict-fair-bg);
+  border-color: var(--app-verdict-fair-border);
+  color: var(--app-verdict-fair-text);
+}
+
+.verdictBannerOvervalued {
+  background: var(--app-verdict-over-bg);
+  border-color: var(--app-verdict-over-border);
+  color: var(--app-verdict-over-text);
+}
+
+.verdictBannerNotApplicable {
+  background: var(--app-verdict-na-bg);
+  border-color: var(--app-verdict-na-border);
+  color: var(--app-verdict-na-text);
+}
+
+.verdictBannerIcon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+
+.verdictBannerTitle {
+  font-weight: 700;
+  font-size: var(--js-font-size-md);
+}
+
+.verdictBannerDesc {
+  font-size: var(--js-font-size-sm);
+}
+
+.disclaimerNote {
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: var(--js-font-size-xs);
+}
+
+@media (max-width: 639px) {
+  .valuationGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

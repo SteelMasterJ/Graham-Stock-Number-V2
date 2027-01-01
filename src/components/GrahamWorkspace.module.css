@@ -1,0 +1,120 @@
+/* GrahamWorkspace — App shell layout, mobile trigger bar, step strip, and loading card */
+
+.shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--app-sidebar-width) minmax(0, 1fr);
+  align-items: start;
+}
+
+/* Compact mobile-only header bar to open the sidebar drawer (< 900px) */
+.mobileBar {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: var(--js-z-sticky);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--js-space-3);
+  border-bottom: 1px solid var(--app-border);
+  background-color: var(--app-surface);
+}
+
+.mobileBrand {
+  font-family: var(--app-font-serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--app-text);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mainWrap {
+  min-width: 0;
+  width: 100%;
+}
+
+.mainInner {
+  max-width: var(--app-content-max-width);
+  width: 100%;
+  margin-inline: auto;
+}
+
+/* Step orientation strip (Step 1: Enter Ticker -> Step 2: Stock Profile) */
+.stepStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--js-space-2);
+  list-style: none;
+}
+
+.stepItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--js-space-2);
+  font-size: var(--js-font-size-sm);
+  color: var(--app-text-muted);
+}
+
+.stepBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--js-radius-pill);
+  border: 1px solid var(--app-border-strong);
+  font-size: var(--js-font-size-xs);
+  font-weight: 700;
+  color: var(--app-text-muted);
+}
+
+.stepItemActive {
+  color: var(--app-text);
+  font-weight: 600;
+}
+
+.stepItemActive .stepBadge {
+  background: var(--js-color-primary);
+  border-color: var(--js-color-primary);
+  color: var(--js-color-primary-text);
+}
+
+.stepItemDone .stepBadge {
+  background: var(--app-verdict-under-bg);
+  border-color: var(--app-verdict-under-border);
+  color: var(--app-verdict-under-text);
+}
+
+.stepSep {
+  color: var(--app-border-strong);
+}
+
+/* Loading state card */
+.loadingStatus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--js-space-3);
+  color: var(--app-text-muted);
+  min-height: 8rem;
+}
+
+@media (max-width: 899px) {
+  .shell {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mobileBar {
+    display: flex;
+  }
+}
