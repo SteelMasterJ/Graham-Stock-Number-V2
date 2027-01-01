@@ -30,7 +30,10 @@ export async function GET(request: NextRequest) {
     if (cached) {
       return NextResponse.json(cached, {
         status: 200,
-        headers: { "X-Stock-Cache": "HIT" },
+        headers: {
+          "X-Stock-Cache": "HIT",
+          "Cache-Control": "no-store",
+        },
       });
     }
   }
@@ -38,18 +41,24 @@ export async function GET(request: NextRequest) {
   try {
     const profile = await fetchStockFromYahoo(symbol);
     setCachedStock(symbol, profile);
+    if (profile.symbol !== symbol) {
+      setCachedStock(profile.symbol, profile);
+    }
     if (refresh) {
       markSymbolRefreshed(symbol);
     }
     return NextResponse.json(profile, {
       status: 200,
-      headers: { "X-Stock-Cache": "MISS" },
+      headers: {
+        "X-Stock-Cache": "MISS",
+        "Cache-Control": "no-store",
+      },
     });
   } catch (err: unknown) {
     if (err instanceof StockLookupError) {
       return NextResponse.json(
         { error: err.message, code: err.code },
-        { status: err.status }
+        { status: err.status, headers: { "Cache-Control": "no-store" } }
       );
     }
 
@@ -58,7 +67,7 @@ export async function GET(request: NextRequest) {
         error: "An unexpected error occurred while fetching stock data.",
         code: "UPSTREAM_ERROR",
       },
-      { status: 502 }
+      { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

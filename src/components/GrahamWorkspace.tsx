@@ -21,6 +21,7 @@ import styles from "./GrahamWorkspace.module.css";
 
 const STORAGE_KEY_HISTORY = "graham_stock_number_v2_history";
 const STORAGE_KEY_THEME = "graham_stock_number_v2_theme";
+const MAX_STORED_STOCKS = 50;
 
 function readStoredStocks(): StockProfileData[] {
   if (typeof window === "undefined") return [];
@@ -29,14 +30,18 @@ function readStoredStocks(): StockProfileData[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is StockProfileData =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        typeof (item as StockProfileData).symbol === "string" &&
-        typeof (item as StockProfileData).companyName === "string" &&
-        typeof (item as StockProfileData).currentPrice === "number"
-    );
+    return parsed
+      .filter(
+        (item): item is StockProfileData =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof (item as StockProfileData).symbol === "string" &&
+          typeof (item as StockProfileData).companyName === "string" &&
+          Number.isFinite((item as StockProfileData).currentPrice) &&
+          typeof (item as StockProfileData).currency === "string" &&
+          typeof (item as StockProfileData).fetchedAt === "string"
+      )
+      .slice(0, MAX_STORED_STOCKS);
   } catch {
     return [];
   }
@@ -80,10 +85,17 @@ export function GrahamWorkspace() {
   const stocksRef = useRef<StockProfileData[]>([]);
   stocksRef.current = stocks;
 
+  const routerRef = useRef(router);
+  routerRef.current = router;
+
   const lastAutoFetchedRef = useRef<string | null>(null);
+  const lookupControllerRef = useRef<AbortController | null>(null);
   const refreshControllerRef = useRef<AbortController | null>(null);
 
-  const abortPendingRefresh = useCallback(() => {
+  const abortPendingRequests = useCallback(() => {
+    lookupControllerRef.current?.abort();
+    lookupControllerRef.current = null;
+    setLoadingLookup(false);
     refreshControllerRef.current?.abort();
     refreshControllerRef.current = null;
     setRefreshing(false);
@@ -95,6 +107,7 @@ export function GrahamWorkspace() {
 
   useEffect(() => {
     return () => {
+      lookupControllerRef.current?.abort();
       refreshControllerRef.current?.abort();
     };
   }, []);
@@ -126,7 +139,7 @@ export function GrahamWorkspace() {
       const next = [
         profile,
         ...prev.filter((item) => item.symbol !== profile.symbol),
-      ];
+      ].slice(0, MAX_STORED_STOCKS);
       saveStoredStocks(next);
       return next;
     });
@@ -205,6 +218,12 @@ export function GrahamWorkspace() {
       .then((profile) => {
         if (controller.signal.aborted) return;
         upsertStock(profile);
+        if (profile.symbol !== urlTicker) {
+          lastAutoFetchedRef.current = profile.symbol;
+          routerRef.current.replace(
+            `/?ticker=${encodeURIComponent(profile.symbol)}`
+          );
+        }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -229,6 +248,7 @@ export function GrahamWorkspace() {
 
   const handleLookup = async (rawSymbol: string): Promise<boolean> => {
     const symbol = normalizeTicker(rawSymbol);
+    abortPendingRequests();
     setLookupError(null);
     setRefreshError(null);
 
@@ -240,14 +260,18 @@ export function GrahamWorkspace() {
       return true;
     }
 
+    const controller = new AbortController();
+    lookupControllerRef.current = controller;
     setLoadingLookup(true);
     try {
-      const profile = await fetchStockProfile(symbol, false);
+      const profile = await fetchStockProfile(symbol, false, controller.signal);
+      if (controller.signal.aborted) return false;
       upsertStock(profile);
       lastAutoFetchedRef.current = profile.symbol;
       router.push(`/?ticker=${encodeURIComponent(profile.symbol)}`);
       return true;
     } catch (err: unknown) {
+      if (controller.signal.aborted) return false;
       const message =
         err instanceof Error
           ? err.message
@@ -255,19 +279,22 @@ export function GrahamWorkspace() {
       setLookupError(message);
       return false;
     } finally {
-      setLoadingLookup(false);
+      if (lookupControllerRef.current === controller) {
+        lookupControllerRef.current = null;
+        setLoadingLookup(false);
+      }
     }
   };
 
   const handleSelectSavedStock = (symbol: string) => {
-    abortPendingRefresh();
+    abortPendingRequests();
     setLookupError(null);
     setRefreshError(null);
     router.push(`/?ticker=${encodeURIComponent(symbol)}`);
   };
 
   const handleNewLookup = () => {
-    abortPendingRefresh();
+    abortPendingRequests();
     setLookupError(null);
     setRefreshError(null);
     lastAutoFetchedRef.current = null;
@@ -301,7 +328,7 @@ export function GrahamWorkspace() {
   };
 
   const handleClearHistory = () => {
-    abortPendingRefresh();
+    abortPendingRequests();
     setStocks([]);
     stocksRef.current = [];
     saveStoredStocks([]);
@@ -313,6 +340,12 @@ export function GrahamWorkspace() {
   };
 
   const isProfileStep = Boolean(activeStock);
+  const prevIsProfileStepRef = useRef(false);
+  const shouldFocusLookupInput = prevIsProfileStepRef.current && !isProfileStep;
+
+  useEffect(() => {
+    prevIsProfileStepRef.current = isProfileStep;
+  }, [isProfileStep]);
 
   return (
     <div className={styles.shell}>
@@ -333,6 +366,8 @@ export function GrahamWorkspace() {
             notifyCount: stocks.length > 0 ? stocks.length : undefined,
             notifyColor: "blue",
             ariaLabel: `Open sidebar menu (${stocks.length} saved ${stocks.length === 1 ? "stock" : "stocks"})`,
+            ariaExpanded: mobileDrawerOpen,
+            ariaControls: "mobile-navigation-drawer",
             onClick: () => setMobileDrawerOpen(true),
           }}
         />
@@ -412,6 +447,7 @@ export function GrahamWorkspace() {
               theme={theme}
               loading={loadingLookup}
               error={lookupError}
+              autoFocus={shouldFocusLookupInput}
               onClearError={() => setLookupError(null)}
               onLookup={handleLookup}
             />

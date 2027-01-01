@@ -63,6 +63,7 @@ describe("GET /api/stock", () => {
     );
     expect(first.status).toBe(200);
     expect(first.headers.get("X-Stock-Cache")).toBe("MISS");
+    expect(first.headers.get("Cache-Control")).toBe("no-store");
     expect(await first.json()).toEqual(SAMPLE_STOCK);
     expect(mockFetchStockFromYahoo).toHaveBeenCalledTimes(1);
 
@@ -71,6 +72,7 @@ describe("GET /api/stock", () => {
     );
     expect(second.status).toBe(200);
     expect(second.headers.get("X-Stock-Cache")).toBe("HIT");
+    expect(second.headers.get("Cache-Control")).toBe("no-store");
     expect(mockFetchStockFromYahoo).toHaveBeenCalledTimes(1);
 
     const updatedStock = {
@@ -107,8 +109,32 @@ describe("GET /api/stock", () => {
       new NextRequest("http://localhost/api/stock?symbol=ZZZZZ")
     );
     expect(res.status).toBe(404);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
     const body = await res.json();
     expect(body.code).toBe("NOT_FOUND");
     expect(body.error).toBe("Not found");
+  });
+
+  it("caches responses under both requested and canonical symbols", async () => {
+    const brkStock: StockProfileData = {
+      ...SAMPLE_STOCK,
+      symbol: "BRK-B",
+      companyName: "Berkshire Hathaway Inc.",
+    };
+    mockFetchStockFromYahoo.mockResolvedValueOnce(brkStock);
+
+    const first = await GET(
+      new NextRequest("http://localhost/api/stock?symbol=BRK.B")
+    );
+    expect(first.status).toBe(200);
+    expect(first.headers.get("X-Stock-Cache")).toBe("MISS");
+    expect((await first.json()).symbol).toBe("BRK-B");
+
+    const canonicalHit = await GET(
+      new NextRequest("http://localhost/api/stock?symbol=BRK-B")
+    );
+    expect(canonicalHit.status).toBe(200);
+    expect(canonicalHit.headers.get("X-Stock-Cache")).toBe("HIT");
+    expect(mockFetchStockFromYahoo).toHaveBeenCalledTimes(1);
   });
 });

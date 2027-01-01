@@ -1,4 +1,5 @@
 import YahooFinance from "yahoo-finance2";
+import { normalizeTicker } from "./graham";
 import type { StockProfileData } from "./types";
 
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
@@ -131,7 +132,7 @@ export async function fetchStockFromYahoo(
       rawDividendYield !== null ? rawDividendYield * 100 : null;
 
     return {
-      symbol: toNonEmptyString(price?.symbol) ?? symbol,
+      symbol: normalizeTicker(toNonEmptyString(price?.symbol) ?? symbol),
       companyName,
       exchange:
         toNonEmptyString(price?.exchangeName) ??

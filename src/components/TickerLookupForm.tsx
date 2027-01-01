@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   JsAlert,
   JsForm,
@@ -16,6 +16,7 @@ export interface TickerLookupFormProps {
   theme: AppTheme;
   loading: boolean;
   error: string | null;
+  autoFocus?: boolean;
   onClearError: () => void;
   onLookup: (symbol: string) => Promise<boolean>;
 }
@@ -49,10 +50,19 @@ export function TickerLookupForm({
   theme,
   loading,
   error,
+  autoFocus = false,
   onClearError,
   onLookup,
 }: TickerLookupFormProps) {
   const [schema, setSchema] = useState<JsFormSchema>(createInitialSchema);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const input = document.getElementById("stock-ticker-input");
+    if (input instanceof HTMLElement) {
+      input.focus();
+    }
+  }, [autoFocus]);
 
   const handleSubmit = async (payload: JsFormSubmitEntry[]) => {
     const entry = payload.find((item) => item.name === "ticker");

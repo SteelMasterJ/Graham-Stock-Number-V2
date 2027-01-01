@@ -120,10 +120,27 @@ export function SessionSidebar({
 
   useEffect(() => {
     if (!mobileOpen) return;
+
+    const mediaQuery =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(min-width: 900px)")
+        : null;
+
+    if (mediaQuery?.matches) {
+      onCloseMobile();
+      return;
+    }
+
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeBtnRef.current?.focus();
+
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        onCloseMobile();
+      }
+    };
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -138,7 +155,10 @@ export function SessionSidebar({
         if (focusables.length === 0) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (!drawerRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -148,8 +168,10 @@ export function SessionSidebar({
       }
     };
 
+    mediaQuery?.addEventListener("change", handleMediaChange);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      mediaQuery?.removeEventListener("change", handleMediaChange);
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
       previousFocusRef.current?.focus();
@@ -241,7 +263,11 @@ export function SessionSidebar({
 
   const renderFooter = (isMobileDrawer: boolean) => (
     <div className={`${styles.footer} pa-3`}>
-      <nav className={styles.footerNav} aria-label="Application utilities">
+      <div
+        className={styles.footerNav}
+        role="group"
+        aria-label="Application utilities"
+      >
         <JsNavItem
           theme={theme === "dark" ? "dark" : "light"}
           size="sm"
@@ -274,7 +300,7 @@ export function SessionSidebar({
             },
           }}
         />
-      </nav>
+      </div>
     </div>
   );
 
@@ -303,6 +329,7 @@ export function SessionSidebar({
         >
           <div
             ref={drawerRef}
+            id="mobile-navigation-drawer"
             className={styles.drawer}
             role="dialog"
             aria-modal="true"
