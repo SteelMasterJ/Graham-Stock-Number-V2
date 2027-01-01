@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import type { StockProfileData } from "@/lib/types";
@@ -80,7 +80,7 @@ describe("GrahamWorkspace", () => {
     // Step 2 StockProfile renders with verdict, Graham Number, and saved timestamp
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Johnson & Johnson" })
+        screen.getByRole("heading", { level: 1, name: "Johnson & Johnson" })
       ).toBeInTheDocument();
     });
     expect(screen.getByText("Undervalued")).toBeInTheDocument();
@@ -125,7 +125,10 @@ describe("GrahamWorkspace", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/stock?symbol=JNJ&refresh=1");
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/stock?symbol=JNJ&refresh=1",
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
   });
 
   it("displays lookup errors using JsAlert", async () => {
@@ -180,11 +183,13 @@ describe("GrahamWorkspace", () => {
     });
     expect(sidebar).toBeInTheDocument();
 
+    // Active view heading is the single h1 inside <main>
+    expect(
+      screen.getByRole("heading", { level: 1, name: /look up a stock/i })
+    ).toBeInTheDocument();
+
     // Title at the top of the sidebar
-    const title = screen.getByRole("heading", {
-      level: 1,
-      name: /graham stock number/i,
-    });
+    const title = within(sidebar).getByText(/graham stock number/i);
     expect(sidebar).toContainElement(title);
 
     // Recent stocks cache in the middle
@@ -215,5 +220,136 @@ describe("GrahamWorkspace", () => {
       recentHeading.compareDocumentPosition(aboutButton) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+  });
+
+  it("resets loading state if navigating away while a deep-linked /?ticker= fetch is pending", async () => {
+    const user = userEvent.setup();
+    let capturedSignal: AbortSignal | undefined;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          capturedSignal = init?.signal ?? undefined;
+          capturedSignal?.addEventListener("abort", () => {
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        })
+    );
+
+    currentQuery = "ticker=AAPL";
+    render(<GrahamWorkspace />);
+
+    expect(
+      await screen.findByText(/loading stock profile for aapl/i)
+    ).toBeInTheDocument();
+
+    // Navigate away to Step 1 while AAPL fetch is still pending
+    await user.click(
+      screen.getByRole("button", { name: /new ticker lookup/i })
+    );
+
+    const submitButton = await screen.findByRole("button", {
+      name: /analyze stock/i,
+    });
+    expect(submitButton).toBeEnabled();
+    expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it("traps focus inside the mobile drawer and restores focus to the Menu button on Escape", async () => {
+    const user = userEvent.setup();
+    render(<GrahamWorkspace />);
+
+    const menuButton = screen.getByRole("button", {
+      name: /open sidebar menu/i,
+    });
+    menuButton.focus();
+    await user.click(menuButton);
+
+    const drawer = await screen.findByRole("dialog", {
+      name: /navigation and recent stocks/i,
+    });
+    const closeButton = within(drawer).getByRole("button", {
+      name: /close sidebar menu/i,
+    });
+    expect(closeButton).toHaveFocus();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Shift+Tab from the first focusable wraps to the last focusable inside the drawer
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    const aboutInDrawer = within(drawer).getByRole("button", {
+      name: /about/i,
+    });
+    expect(aboutInDrawer).toHaveFocus();
+
+    // Tab from the last focusable wraps back to the close button
+    await user.keyboard("{Tab}");
+    expect(closeButton).toHaveFocus();
+
+    // Escape closes the drawer, unlocks body scroll, and restores focus to Menu trigger
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: /navigation and recent stocks/i })
+      ).not.toBeInTheDocument();
+    });
+    expect(document.body.style.overflow).toBe("");
+    expect(menuButton).toHaveFocus();
+  });
+
+  it("clears saved history and returns to Step 1 when Clear Saved History is clicked", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      "graham_stock_number_v2_history",
+      JSON.stringify([JNJ_STOCK])
+    );
+    currentQuery = "ticker=JNJ";
+
+    render(<GrahamWorkspace />);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Johnson & Johnson" })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /clear saved history/i })
+    );
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /look up a stock/i })
+    ).toBeInTheDocument();
+    expect(
+      JSON.parse(
+        window.localStorage.getItem("graham_stock_number_v2_history") || "[]"
+      )
+    ).toEqual([]);
+  });
+
+  it("renders a Not Applicable verdict and unhealthy warnings for negative EPS and BVPS", async () => {
+    const unhealthyStock: StockProfileData = {
+      ...JNJ_STOCK,
+      symbol: "LOSS",
+      companyName: "Unprofitable Corp.",
+      currentPrice: 25,
+      bookValuePerShare: -3.5,
+      dilutedEpsTtm: -1.25,
+      analystTargetPrice: null,
+    };
+    window.localStorage.setItem(
+      "graham_stock_number_v2_history",
+      JSON.stringify([unhealthyStock])
+    );
+    currentQuery = "ticker=LOSS";
+
+    render(<GrahamWorkspace />);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Unprofitable Corp." })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/graham number not applicable/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/unhealthy: zero, negative, or missing/i)
+    ).toHaveLength(2);
   });
 });

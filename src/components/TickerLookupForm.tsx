@@ -71,7 +71,7 @@ export function TickerLookupForm({
       <JsPanel
         as="section"
         title="Look Up a Stock"
-        headingLevel={2}
+        headingLevel={1}
         height="auto"
         scroll={false}
       >
@@ -105,7 +105,7 @@ export function TickerLookupForm({
             resetButton={false}
             submitting={loading}
             theme={theme}
-            headingLevel={3}
+            headingLevel={2}
           />
         </div>
       </JsPanel>

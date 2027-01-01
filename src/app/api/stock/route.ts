@@ -3,6 +3,8 @@ import { isValidTicker, normalizeTicker } from "@/lib/graham";
 import {
   fetchStockFromYahoo,
   getCachedStock,
+  isRefreshCoolingDown,
+  markSymbolRefreshed,
   setCachedStock,
   StockLookupError,
 } from "@/lib/stockProvider";
@@ -23,7 +25,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!refresh) {
+  if (!refresh || isRefreshCoolingDown(symbol)) {
     const cached = getCachedStock(symbol);
     if (cached) {
       return NextResponse.json(cached, {
@@ -36,6 +38,9 @@ export async function GET(request: NextRequest) {
   try {
     const profile = await fetchStockFromYahoo(symbol);
     setCachedStock(symbol, profile);
+    if (refresh) {
+      markSymbolRefreshed(symbol);
+    }
     return NextResponse.json(profile, {
       status: 200,
       headers: { "X-Stock-Cache": "MISS" },

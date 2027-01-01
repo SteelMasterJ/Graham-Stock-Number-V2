@@ -4,6 +4,7 @@ import type { StockProfileData } from "./types";
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 
 const SERVER_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const REFRESH_COOLDOWN_MS = 15 * 1000; // 15 seconds
 const MAX_CACHE_ENTRIES = 200;
 
 interface CacheEntry {
@@ -12,9 +13,31 @@ interface CacheEntry {
 }
 
 const stockCache = new Map<string, CacheEntry>();
+const lastRefreshAt = new Map<string, number>();
 
 export function clearServerStockCache(): void {
   stockCache.clear();
+  lastRefreshAt.clear();
+}
+
+export function isRefreshCoolingDown(symbol: string): boolean {
+  const refreshedAt = lastRefreshAt.get(symbol);
+  if (refreshedAt === undefined) return false;
+  if (Date.now() - refreshedAt < REFRESH_COOLDOWN_MS) {
+    return true;
+  }
+  lastRefreshAt.delete(symbol);
+  return false;
+}
+
+export function markSymbolRefreshed(symbol: string): void {
+  if (lastRefreshAt.has(symbol)) {
+    lastRefreshAt.delete(symbol);
+  } else if (lastRefreshAt.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = lastRefreshAt.keys().next().value;
+    if (oldestKey) lastRefreshAt.delete(oldestKey);
+  }
+  lastRefreshAt.set(symbol, Date.now());
 }
 
 export function getCachedStock(symbol: string): StockProfileData | null {
@@ -28,7 +51,9 @@ export function getCachedStock(symbol: string): StockProfileData | null {
 }
 
 export function setCachedStock(symbol: string, data: StockProfileData): void {
-  if (stockCache.size >= MAX_CACHE_ENTRIES) {
+  if (stockCache.has(symbol)) {
+    stockCache.delete(symbol);
+  } else if (stockCache.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = stockCache.keys().next().value;
     if (oldestKey) stockCache.delete(oldestKey);
   }

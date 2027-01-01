@@ -25,7 +25,6 @@ export function AboutModal({ open, onOpenChange, theme }: AboutModalProps) {
             size="sm"
             item={{
               label: "Investopedia: Graham Number",
-              icon: "external",
               linkExt: "https://www.investopedia.com/terms/g/graham-number.asp",
             }}
           />
@@ -49,7 +48,11 @@ export function AboutModal({ open, onOpenChange, theme }: AboutModalProps) {
           earnings per share and book value per share.
         </p>
 
-        <div className={`${styles.formulaBox} pa-3`} aria-label="Graham Number formula">
+        <div
+          className={`${styles.formulaBox} pa-3`}
+          role="group"
+          aria-label="Graham Number formula"
+        >
           Graham Number = &radic;(22.5 &times; EPS<sub>TTM</sub> &times; BVPS)
         </div>
 

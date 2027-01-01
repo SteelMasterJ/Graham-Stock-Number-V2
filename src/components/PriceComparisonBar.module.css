@@ -45,26 +45,28 @@
 }
 
 .markerGraham {
-  background: var(--js-color-success);
+  background: var(--app-marker-graham);
   z-index: 2;
 }
 
 .markerTarget {
-  background: var(--js-color-primary);
+  background: var(--app-accent);
   z-index: 1;
 }
 
 .legend {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--js-space-2);
   list-style: none;
 }
 
 .legendItem {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--js-space-2);
+  min-width: 0;
   font-size: var(--js-font-size-sm);
 }
 
@@ -80,9 +82,9 @@
 }
 
 .dotGraham {
-  background: var(--js-color-success);
+  background: var(--app-marker-graham);
 }
 
 .dotTarget {
-  background: var(--js-color-primary);
+  background: var(--app-accent);
 }

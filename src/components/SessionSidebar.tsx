@@ -115,19 +115,45 @@ export function SessionSidebar({
   onOpenAbout,
 }: SessionSidebarProps) {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeBtnRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseMobile();
+        return;
+      }
+      if (event.key === "Tab" && drawerRef.current) {
+        const focusables = drawerRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      previousFocusRef.current?.focus();
+    };
   }, [mobileOpen, onCloseMobile]);
 
   const navItems: JsNavItemData[] = stocks.map((stock) => {
@@ -155,11 +181,11 @@ export function SessionSidebar({
     <div className={`${styles.middle} pa-3`}>
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>Recent Stocks</h2>
-        <span
-          className={`${styles.count} tabular-nums`}
-          aria-label={`${stocks.length} saved ${stocks.length === 1 ? "stock" : "stocks"}`}
-        >
+        <span className={`${styles.count} tabular-nums`}>
           {stocks.length}
+          <span className="sr-only">
+            {stocks.length === 1 ? " saved stock" : " saved stocks"}
+          </span>
         </span>
       </div>
 
@@ -198,7 +224,7 @@ export function SessionSidebar({
       {stocks.length > 0 && (
         <div className="pt-2">
           <JsNavItem
-            theme={theme === "dark" ? "dark-text" : "light-text"}
+            theme={theme === "dark" ? "light-text" : "dark-text"}
             size="xs"
             block={true}
             item={{
@@ -257,7 +283,7 @@ export function SessionSidebar({
       {/* Desktop True Sticky Sidebar */}
       <aside className={styles.sidebar} aria-label="Application sidebar">
         <header className={`${styles.header} pa-4`}>
-          <h1 className={styles.brandTitle}>Graham Stock Number</h1>
+          <p className={styles.brandTitle}>Graham Stock Number</p>
           <p className={styles.brandSubtitle}>Defensive Value Analysis</p>
         </header>
 
@@ -275,7 +301,8 @@ export function SessionSidebar({
             }
           }}
         >
-          <aside
+          <div
+            ref={drawerRef}
             className={styles.drawer}
             role="dialog"
             aria-modal="true"
@@ -284,7 +311,7 @@ export function SessionSidebar({
             <div className={`${styles.header} pa-4`}>
               <div className={styles.brandRow}>
                 <div>
-                  <div className={styles.brandTitle}>Graham Stock Number</div>
+                  <p className={styles.brandTitle}>Graham Stock Number</p>
                   <p className={styles.brandSubtitle}>
                     Defensive Value Analysis
                   </p>
@@ -303,7 +330,7 @@ export function SessionSidebar({
 
             {renderRecentStocks()}
             {renderFooter(true)}
-          </aside>
+          </div>
         </div>
       )}
     </>

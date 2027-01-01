@@ -198,7 +198,10 @@ export function StockProfile({
             className="text-xs text-muted tabular-nums"
             data-testid="fetched-at-timestamp"
           >
-            Updated {formatFetchedAt(stock.fetchedAt)}
+            Updated{" "}
+            <time dateTime={stock.fetchedAt}>
+              {formatFetchedAt(stock.fetchedAt)}
+            </time>
           </span>
           <JsNavItem
             theme={theme === "dark" ? "dark" : "light"}
@@ -216,7 +219,6 @@ export function StockProfile({
             size="sm"
             item={{
               label: "Finviz",
-              icon: "external",
               linkExt: `https://finviz.com/quote.ashx?t=${encodeURIComponent(stock.symbol)}`,
             }}
           />
@@ -251,48 +253,48 @@ export function StockProfile({
             )}
           </div>
 
-          <h2
+          <h1
             ref={headingRef}
             tabIndex={-1}
             className={`${styles.companyTitle} mb-4`}
           >
             {stock.companyName}
-          </h2>
+          </h1>
 
-          <div className={`${styles.valuationGrid} mb-4`}>
+          <dl className={`${styles.valuationGrid} ma-0 mb-4`}>
             <div className={`${styles.valuationStat} pa-3`}>
-              <div className={`${styles.valuationStatLabel} mb-1`}>
+              <dt className={`${styles.valuationStatLabel} mb-1`}>
                 Current Price
-              </div>
-              <div className={`${styles.valuationStatValue} tabular-nums`}>
+              </dt>
+              <dd className={`${styles.valuationStatValue} ma-0 tabular-nums`}>
                 {formatCurrency(stock.currentPrice, stock.currency)}
-              </div>
+              </dd>
             </div>
 
             <div
               className={`${styles.valuationStat} ${styles.valuationStatHighlight} pa-3`}
             >
-              <div className={`${styles.valuationStatLabel} mb-1`}>
+              <dt className={`${styles.valuationStatLabel} mb-1`}>
                 Graham Number
-              </div>
-              <div className={`${styles.valuationStatValue} tabular-nums`}>
+              </dt>
+              <dd className={`${styles.valuationStatValue} ma-0 tabular-nums`}>
                 {valuation.grahamNumber !== null
                   ? formatCurrency(valuation.grahamNumber, stock.currency)
                   : "N/A"}
-              </div>
+              </dd>
             </div>
 
             <div className={`${styles.valuationStat} pa-3`}>
-              <div className={`${styles.valuationStatLabel} mb-1`}>
+              <dt className={`${styles.valuationStatLabel} mb-1`}>
                 Implied Upside / Downside
-              </div>
-              <div
-                className={`${styles.valuationStatValue} tabular-nums ${upsideColorClass}`}
+              </dt>
+              <dd
+                className={`${styles.valuationStatValue} ma-0 tabular-nums ${upsideColorClass}`}
               >
                 {formatSignedPercent(valuation.impliedUpsidePct)}
-              </div>
+              </dd>
             </div>
-          </div>
+          </dl>
 
           <div
             className={`${styles.verdictBanner} ${verdictBannerClass} pa-3`}
@@ -325,7 +327,7 @@ export function StockProfile({
       <JsPanel
         as="section"
         title="Fundamentals & Company Overview"
-        headingLevel={3}
+        headingLevel={2}
         height="auto"
         scroll={false}
       >
@@ -347,7 +349,7 @@ export function StockProfile({
             <JsAccordion
               variant="bordered"
               theme={theme}
-              headingLevel={4}
+              headingLevel={3}
               collapsible={true}
               defaultValue="company-overview"
               items={[

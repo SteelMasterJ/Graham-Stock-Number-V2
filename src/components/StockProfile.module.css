@@ -42,11 +42,12 @@
 
 .valuationGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--js-space-3);
 }
 
 .valuationStat {
+  min-width: 0;
   border: 1px solid var(--app-border);
   border-radius: var(--js-radius-md);
   background: var(--app-surface-subtle);
@@ -70,6 +71,7 @@
   font-weight: 700;
   line-height: 1.2;
   color: var(--app-text);
+  overflow-wrap: anywhere;
 }
 
 .valuationStatValueUndervalued {

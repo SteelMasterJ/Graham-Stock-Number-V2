@@ -81,6 +81,23 @@ export function GrahamWorkspace() {
   stocksRef.current = stocks;
 
   const lastAutoFetchedRef = useRef<string | null>(null);
+  const refreshControllerRef = useRef<AbortController | null>(null);
+
+  const abortPendingRefresh = useCallback(() => {
+    refreshControllerRef.current?.abort();
+    refreshControllerRef.current = null;
+    setRefreshing(false);
+  }, []);
+
+  const closeMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      refreshControllerRef.current?.abort();
+    };
+  }, []);
 
   // Hydrate saved history and theme from localStorage once on mount
   useEffect(() => {
@@ -116,11 +133,16 @@ export function GrahamWorkspace() {
   }, []);
 
   const fetchStockProfile = useCallback(
-    async (symbol: string, refresh = false): Promise<StockProfileData> => {
+    async (
+      symbol: string,
+      refresh = false,
+      signal?: AbortSignal
+    ): Promise<StockProfileData> => {
       const params = new URLSearchParams({ symbol });
       if (refresh) params.set("refresh", "1");
 
-      const response = await fetch(`/api/stock?${params.toString()}`);
+      const url = `/api/stock?${params.toString()}`;
+      const response = signal ? await fetch(url, { signal }) : await fetch(url);
       const data = (await response.json().catch(() => null)) as
         | StockProfileData
         | StockApiErrorResponse
@@ -175,17 +197,17 @@ export function GrahamWorkspace() {
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     setLoadingLookup(true);
     setLookupError(null);
 
-    fetchStockProfile(urlTicker, false)
+    fetchStockProfile(urlTicker, false, controller.signal)
       .then((profile) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         upsertStock(profile);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const message =
           err instanceof Error
             ? err.message
@@ -193,11 +215,15 @@ export function GrahamWorkspace() {
         setLookupError(message);
       })
       .finally(() => {
-        if (!cancelled) setLoadingLookup(false);
+        if (!controller.signal.aborted) setLoadingLookup(false);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
+      setLoadingLookup(false);
+      if (lastAutoFetchedRef.current === urlTicker) {
+        lastAutoFetchedRef.current = null;
+      }
     };
   }, [hydrated, urlTicker, fetchStockProfile, upsertStock]);
 
@@ -234,12 +260,14 @@ export function GrahamWorkspace() {
   };
 
   const handleSelectSavedStock = (symbol: string) => {
+    abortPendingRefresh();
     setLookupError(null);
     setRefreshError(null);
     router.push(`/?ticker=${encodeURIComponent(symbol)}`);
   };
 
   const handleNewLookup = () => {
+    abortPendingRefresh();
     setLookupError(null);
     setRefreshError(null);
     lastAutoFetchedRef.current = null;
@@ -248,23 +276,32 @@ export function GrahamWorkspace() {
 
   const handleRefresh = async () => {
     if (!activeStock || refreshing) return;
+    const symbol = activeStock.symbol;
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
     setRefreshing(true);
     setRefreshError(null);
     try {
-      const fresh = await fetchStockProfile(activeStock.symbol, true);
+      const fresh = await fetchStockProfile(symbol, true, controller.signal);
+      if (controller.signal.aborted) return;
       upsertStock(fresh);
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
       const message =
         err instanceof Error
           ? err.message
-          : `Failed to refresh "${activeStock.symbol}". Showing previously saved data.`;
+          : `Failed to refresh "${symbol}". Showing previously saved data.`;
       setRefreshError(message);
     } finally {
-      setRefreshing(false);
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null;
+        setRefreshing(false);
+      }
     }
   };
 
   const handleClearHistory = () => {
+    abortPendingRefresh();
     setStocks([]);
     stocksRef.current = [];
     saveStoredStocks([]);
@@ -284,7 +321,7 @@ export function GrahamWorkspace() {
       </a>
 
       {/* Compact mobile-only drawer bar (hidden on desktop >= 900px) */}
-      <div className={`${styles.mobileBar} px-4 py-2`}>
+      <header className={`${styles.mobileBar} px-4 py-2`}>
         <span className={styles.mobileBrand}>Graham Stock Number</span>
         <JsNavItem
           theme={theme === "dark" ? "dark" : "light"}
@@ -299,14 +336,14 @@ export function GrahamWorkspace() {
             onClick: () => setMobileDrawerOpen(true),
           }}
         />
-      </div>
+      </header>
 
       <SessionSidebar
         stocks={stocks}
         activeSymbol={activeStock?.symbol ?? null}
         theme={theme}
         mobileOpen={mobileDrawerOpen}
-        onCloseMobile={() => setMobileDrawerOpen(false)}
+        onCloseMobile={closeMobileDrawer}
         onSelectStock={handleSelectSavedStock}
         onNewLookup={handleNewLookup}
         onClearHistory={handleClearHistory}

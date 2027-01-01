@@ -87,6 +87,15 @@ describe("GET /api/stock", () => {
     expect(refreshed.headers.get("X-Stock-Cache")).toBe("MISS");
     expect((await refreshed.json()).currentPrice).toBe(205);
     expect(mockFetchStockFromYahoo).toHaveBeenCalledTimes(2);
+
+    // Immediate repeated refresh=1 honors the short per-symbol cooldown
+    const throttled = await GET(
+      new NextRequest("http://localhost/api/stock?symbol=AAPL&refresh=1")
+    );
+    expect(throttled.status).toBe(200);
+    expect(throttled.headers.get("X-Stock-Cache")).toBe("HIT");
+    expect((await throttled.json()).currentPrice).toBe(205);
+    expect(mockFetchStockFromYahoo).toHaveBeenCalledTimes(2);
   });
 
   it("propagates structured StockLookupError status codes", async () => {
