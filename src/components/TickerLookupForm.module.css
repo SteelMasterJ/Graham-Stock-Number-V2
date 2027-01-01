@@ -1,0 +1,10 @@
+/* TickerLookupForm — Step 1 ticker search panel */
+
+.wrap {
+  max-width: 34rem;
+}
+
+.lead {
+  color: var(--app-text-muted);
+  font-size: var(--js-font-size-sm);
+}

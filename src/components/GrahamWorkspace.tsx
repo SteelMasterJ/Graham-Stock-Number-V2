@@ -1,0 +1,392 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  JsIcon,
+  JsNavItem,
+  JsPanel,
+} from "@steelmasterj/js-components-react";
+import { isValidTicker, normalizeTicker } from "@/lib/graham";
+import type {
+  AppTheme,
+  StockApiErrorResponse,
+  StockProfileData,
+} from "@/lib/types";
+import { AboutModal } from "./AboutModal";
+import { SessionSidebar } from "./SessionSidebar";
+import { StockProfile } from "./StockProfile";
+import { TickerLookupForm } from "./TickerLookupForm";
+import styles from "./GrahamWorkspace.module.css";
+
+const STORAGE_KEY_HISTORY = "graham_stock_number_v2_history";
+const STORAGE_KEY_THEME = "graham_stock_number_v2_theme";
+
+function readStoredStocks(): StockProfileData[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_HISTORY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is StockProfileData =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as StockProfileData).symbol === "string" &&
+        typeof (item as StockProfileData).companyName === "string" &&
+        typeof (item as StockProfileData).currentPrice === "number"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredStocks(stocks: StockProfileData[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(stocks));
+  } catch {
+    // Ignore storage quota / privacy mode failures gracefully
+  }
+}
+
+function readStoredTheme(): AppTheme {
+  if (typeof window === "undefined") return "light";
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY_THEME);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return "light";
+}
+
+export function GrahamWorkspace() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [stocks, setStocks] = useState<StockProfileData[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+  const [theme, setTheme] = useState<AppTheme>("light");
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const [loadingLookup, setLoadingLookup] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+
+  const stocksRef = useRef<StockProfileData[]>([]);
+  stocksRef.current = stocks;
+
+  const lastAutoFetchedRef = useRef<string | null>(null);
+
+  // Hydrate saved history and theme from localStorage once on mount
+  useEffect(() => {
+    const savedStocks = readStoredStocks();
+    const savedTheme = readStoredTheme();
+    setStocks(savedStocks);
+    stocksRef.current = savedStocks;
+    setTheme(savedTheme);
+    document.documentElement.dataset.theme = savedTheme;
+    setHydrated(true);
+  }, []);
+
+  const toggleTheme = () => {
+    const next: AppTheme = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      window.localStorage.setItem(STORAGE_KEY_THEME, next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const upsertStock = useCallback((profile: StockProfileData) => {
+    setStocks((prev) => {
+      const next = [
+        profile,
+        ...prev.filter((item) => item.symbol !== profile.symbol),
+      ];
+      saveStoredStocks(next);
+      return next;
+    });
+  }, []);
+
+  const fetchStockProfile = useCallback(
+    async (symbol: string, refresh = false): Promise<StockProfileData> => {
+      const params = new URLSearchParams({ symbol });
+      if (refresh) params.set("refresh", "1");
+
+      const response = await fetch(`/api/stock?${params.toString()}`);
+      const data = (await response.json().catch(() => null)) as
+        | StockProfileData
+        | StockApiErrorResponse
+        | null;
+
+      if (!response.ok) {
+        const message =
+          data && "error" in data && typeof data.error === "string"
+            ? data.error
+            : `Unable to load data for "${symbol}" (HTTP ${response.status}).`;
+        throw new Error(message);
+      }
+
+      if (!data || !("symbol" in data)) {
+        throw new Error(`Received an unexpected response for "${symbol}".`);
+      }
+
+      return data;
+    },
+    []
+  );
+
+  const rawUrlTicker = searchParams.get("ticker");
+  const urlTicker = rawUrlTicker ? normalizeTicker(rawUrlTicker) : null;
+
+  const activeStock = urlTicker
+    ? stocks.find((item) => item.symbol === urlTicker) ?? null
+    : null;
+
+  // Support shareable /?ticker=SYMBOL links & browser Back/Forward without duplicate calls
+  useEffect(() => {
+    if (!hydrated || !urlTicker) {
+      lastAutoFetchedRef.current = null;
+      return;
+    }
+
+    const cached = stocksRef.current.find((item) => item.symbol === urlTicker);
+    if (cached) {
+      setLookupError(null);
+      return;
+    }
+
+    if (lastAutoFetchedRef.current === urlTicker) {
+      return;
+    }
+    lastAutoFetchedRef.current = urlTicker;
+
+    if (!isValidTicker(urlTicker)) {
+      setLookupError(
+        `"${urlTicker}" is not a valid ticker symbol. Enter a valid US stock ticker below.`
+      );
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingLookup(true);
+    setLookupError(null);
+
+    fetchStockProfile(urlTicker, false)
+      .then((profile) => {
+        if (cancelled) return;
+        upsertStock(profile);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : `Failed to fetch stock data for "${urlTicker}".`;
+        setLookupError(message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingLookup(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, urlTicker, fetchStockProfile, upsertStock]);
+
+  const handleLookup = async (rawSymbol: string): Promise<boolean> => {
+    const symbol = normalizeTicker(rawSymbol);
+    setLookupError(null);
+    setRefreshError(null);
+
+    // If already saved in localStorage state, jump straight to cached profile (0 API calls)
+    const cached = stocksRef.current.find((item) => item.symbol === symbol);
+    if (cached) {
+      upsertStock(cached);
+      router.push(`/?ticker=${encodeURIComponent(cached.symbol)}`);
+      return true;
+    }
+
+    setLoadingLookup(true);
+    try {
+      const profile = await fetchStockProfile(symbol, false);
+      upsertStock(profile);
+      lastAutoFetchedRef.current = profile.symbol;
+      router.push(`/?ticker=${encodeURIComponent(profile.symbol)}`);
+      return true;
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : `Could not retrieve data for "${symbol}".`;
+      setLookupError(message);
+      return false;
+    } finally {
+      setLoadingLookup(false);
+    }
+  };
+
+  const handleSelectSavedStock = (symbol: string) => {
+    setLookupError(null);
+    setRefreshError(null);
+    router.push(`/?ticker=${encodeURIComponent(symbol)}`);
+  };
+
+  const handleNewLookup = () => {
+    setLookupError(null);
+    setRefreshError(null);
+    lastAutoFetchedRef.current = null;
+    router.push("/");
+  };
+
+  const handleRefresh = async () => {
+    if (!activeStock || refreshing) return;
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      const fresh = await fetchStockProfile(activeStock.symbol, true);
+      upsertStock(fresh);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : `Failed to refresh "${activeStock.symbol}". Showing previously saved data.`;
+      setRefreshError(message);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleClearHistory = () => {
+    setStocks([]);
+    stocksRef.current = [];
+    saveStoredStocks([]);
+    setLookupError(null);
+    setRefreshError(null);
+    lastAutoFetchedRef.current = null;
+    setMobileDrawerOpen(false);
+    router.push("/");
+  };
+
+  const isProfileStep = Boolean(activeStock);
+
+  return (
+    <div className={styles.shell}>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
+      {/* Compact mobile-only drawer bar (hidden on desktop >= 900px) */}
+      <div className={`${styles.mobileBar} px-4 py-2`}>
+        <span className={styles.mobileBrand}>Graham Stock Number</span>
+        <JsNavItem
+          theme={theme === "dark" ? "dark" : "light"}
+          size="sm"
+          item={{
+            label: "Menu",
+            icon: "list-ul",
+            button: "button",
+            notifyCount: stocks.length > 0 ? stocks.length : undefined,
+            notifyColor: "blue",
+            ariaLabel: `Open sidebar menu (${stocks.length} saved ${stocks.length === 1 ? "stock" : "stocks"})`,
+            onClick: () => setMobileDrawerOpen(true),
+          }}
+        />
+      </div>
+
+      <SessionSidebar
+        stocks={stocks}
+        activeSymbol={activeStock?.symbol ?? null}
+        theme={theme}
+        mobileOpen={mobileDrawerOpen}
+        onCloseMobile={() => setMobileDrawerOpen(false)}
+        onSelectStock={handleSelectSavedStock}
+        onNewLookup={handleNewLookup}
+        onClearHistory={handleClearHistory}
+        onToggleTheme={toggleTheme}
+        onOpenAbout={() => setAboutOpen(true)}
+      />
+
+      <div className={styles.mainWrap}>
+        <main
+          id="main-content"
+          className={`${styles.mainInner} pa-4 flex flex-col gap-4`}
+        >
+          <ol className={`${styles.stepStrip} pa-0 ma-0`} aria-label="Workflow steps">
+            <li
+              className={`${styles.stepItem} ${
+                !isProfileStep ? styles.stepItemActive : styles.stepItemDone
+              }`}
+              aria-current={!isProfileStep ? "step" : undefined}
+            >
+              <span className={styles.stepBadge} aria-hidden="true">
+                {isProfileStep ? <JsIcon name="check" /> : "1"}
+              </span>
+              <span>Enter Ticker</span>
+            </li>
+            <li className={styles.stepSep} aria-hidden="true">
+              /
+            </li>
+            <li
+              className={`${styles.stepItem} ${
+                isProfileStep ? styles.stepItemActive : ""
+              }`}
+              aria-current={isProfileStep ? "step" : undefined}
+            >
+              <span className={styles.stepBadge} aria-hidden="true">
+                2
+              </span>
+              <span>
+                Stock Profile{activeStock ? ` (${activeStock.symbol})` : ""}
+              </span>
+            </li>
+          </ol>
+
+          {activeStock ? (
+            <StockProfile
+              stock={activeStock}
+              theme={theme}
+              refreshing={refreshing}
+              error={refreshError}
+              onClearError={() => setRefreshError(null)}
+              onRefresh={handleRefresh}
+              onNewLookup={handleNewLookup}
+            />
+          ) : loadingLookup && urlTicker ? (
+            <JsPanel as="section" height="auto" scroll={false}>
+              <div
+                className={`${styles.loadingStatus} pa-6`}
+                role="status"
+                aria-live="polite"
+              >
+                <JsIcon name="spinner" spin={true} />
+                <span>Loading stock profile for {urlTicker}...</span>
+              </div>
+            </JsPanel>
+          ) : (
+            <TickerLookupForm
+              theme={theme}
+              loading={loadingLookup}
+              error={lookupError}
+              onClearError={() => setLookupError(null)}
+              onLookup={handleLookup}
+            />
+          )}
+        </main>
+      </div>
+
+      <AboutModal
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+        theme={theme}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,88 @@
+/* PriceComparisonBar — Visual price benchmark scale */
+
+.priceBar {
+  border-top: 1px solid var(--app-border);
+}
+
+.trackWrap {
+  position: relative;
+  height: 2.25rem;
+  display: flex;
+  align-items: center;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: var(--js-radius-pill);
+  background: var(--app-border);
+}
+
+.range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--js-radius-pill);
+  background: var(--app-accent);
+  opacity: 0.35;
+}
+
+.marker {
+  position: absolute;
+  top: 50%;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: var(--js-radius-pill);
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--app-surface);
+  box-shadow: var(--js-shadow-sm);
+}
+
+.markerCurrent {
+  background: var(--app-text);
+  z-index: 3;
+}
+
+.markerGraham {
+  background: var(--js-color-success);
+  z-index: 2;
+}
+
+.markerTarget {
+  background: var(--js-color-primary);
+  z-index: 1;
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--js-space-2);
+  list-style: none;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--js-space-2);
+  font-size: var(--js-font-size-sm);
+}
+
+.dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: var(--js-radius-pill);
+  flex-shrink: 0;
+}
+
+.dotCurrent {
+  background: var(--app-text);
+}
+
+.dotGraham {
+  background: var(--js-color-success);
+}
+
+.dotTarget {
+  background: var(--js-color-primary);
+}
